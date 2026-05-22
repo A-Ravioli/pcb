@@ -66,8 +66,8 @@ const SIMPLE_BOARD_WITH_POSITIONS_ZEN: &str = r#"
 # pcb-version = "0.3"
 #
 # [dependencies]
-# "gitlab.com/kicad/libraries/kicad-symbols" = "10.0.0"
-# "gitlab.com/kicad/libraries/kicad-footprints" = "10.0.0"
+# "gitlab.com/kicad/libraries/kicad-symbols" = "10.0.3"
+# "gitlab.com/kicad/libraries/kicad-footprints" = "10.0.3"
 # ```
 
 Resistor = Module("@stdlib/generics/Resistor.zen")
@@ -119,8 +119,8 @@ const WORKSPACE_PCB_TOML: &str = r#"
 pcb-version = "0.3"
 
 [dependencies]
-"gitlab.com/kicad/libraries/kicad-symbols" = "10.0.0"
-"gitlab.com/kicad/libraries/kicad-footprints" = "10.0.0"
+"gitlab.com/kicad/libraries/kicad-symbols" = "10.0.3"
+"gitlab.com/kicad/libraries/kicad-footprints" = "10.0.3"
 "#;
 
 const SIMPLE_BOARD_WITH_MIRROR_POSITIONS_ZEN: &str = r#"
@@ -129,8 +129,8 @@ const SIMPLE_BOARD_WITH_MIRROR_POSITIONS_ZEN: &str = r#"
 # pcb-version = "0.3"
 #
 # [dependencies]
-# "gitlab.com/kicad/libraries/kicad-symbols" = "10.0.0"
-# "gitlab.com/kicad/libraries/kicad-footprints" = "10.0.0"
+# "gitlab.com/kicad/libraries/kicad-symbols" = "10.0.3"
+# "gitlab.com/kicad/libraries/kicad-footprints" = "10.0.3"
 # ```
 
 Resistor = Module("@stdlib/generics/Resistor.zen")
@@ -255,8 +255,8 @@ fn test_netlist_no_positions() {
 # pcb-version = "0.3"
 #
 # [dependencies]
-# "gitlab.com/kicad/libraries/kicad-symbols" = "10.0.0"
-# "gitlab.com/kicad/libraries/kicad-footprints" = "10.0.0"
+# "gitlab.com/kicad/libraries/kicad-symbols" = "10.0.3"
+# "gitlab.com/kicad/libraries/kicad-footprints" = "10.0.3"
 # ```
 
 Resistor = Module("@stdlib/generics/Resistor.zen")
@@ -285,8 +285,8 @@ fn test_netlist_mixed_position_formats() {
 # pcb-version = "0.3"
 #
 # [dependencies]
-# "gitlab.com/kicad/libraries/kicad-symbols" = "10.0.0"
-# "gitlab.com/kicad/libraries/kicad-footprints" = "10.0.0"
+# "gitlab.com/kicad/libraries/kicad-symbols" = "10.0.3"
+# "gitlab.com/kicad/libraries/kicad-footprints" = "10.0.3"
 # ```
 
 Resistor = Module("@stdlib/generics/Resistor.zen")
@@ -370,8 +370,8 @@ const NOT_CONNECTED_BOARD_ZEN: &str = r#"
 # pcb-version = "0.3"
 #
 # [dependencies]
-# "gitlab.com/kicad/libraries/kicad-symbols" = "10.0.0"
-# "gitlab.com/kicad/libraries/kicad-footprints" = "10.0.0"
+# "gitlab.com/kicad/libraries/kicad-symbols" = "10.0.3"
+# "gitlab.com/kicad/libraries/kicad-footprints" = "10.0.3"
 # ```
 
 PowerConsumer = Module("PowerConsumer.zen")
