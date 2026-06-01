@@ -6,6 +6,7 @@ use std::{
 
 use semver::Version;
 
+pub mod analyze;
 pub mod config;
 pub mod convert;
 pub mod diagnostics;
@@ -116,7 +117,9 @@ pub use diagnostics::{
     Diagnostic, DiagnosticError, DiagnosticFrame, DiagnosticReference, DiagnosticReport,
     Diagnostics, DiagnosticsPass, DiagnosticsReport, LoadError, WithDiagnostics,
 };
+pub use analyze::{analyze_design, merge_eval_and_analyze, AnalyzeOptions, AnalyzeResult};
 pub use erc::run_schematic_erc;
+pub use graph::build::circuit_graph_for_module;
 pub use lang::error::SuppressedDiagnostics;
 pub use lang::eval::{EvalContext, EvalContextConfig, EvalOutput};
 pub use load_spec::LoadSpec;

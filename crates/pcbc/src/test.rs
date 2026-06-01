@@ -137,6 +137,15 @@ pub fn test(
     (test_results, had_errors)
 }
 
+/// Run all TestBench deferred checks and return diagnostics (for `pcb lint --include-testbench`).
+pub fn testbench_diagnostics(eval_output: &pcb_zen_core::EvalOutput) -> Vec<pcb_zen_core::Diagnostic> {
+    let mut diagnostics = Vec::new();
+    for testbench in eval_output.collect_testbenches() {
+        diagnostics.extend(execute_testbench_checks(&testbench, eval_output));
+    }
+    diagnostics
+}
+
 /// Execute all deferred checks for a TestBench
 fn execute_testbench_checks(
     testbench: &pcb_zen_core::lang::test_bench::FrozenTestBenchValue,

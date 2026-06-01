@@ -25,6 +25,10 @@ and this project adheres to Semantic Versioning (https://semver.org/spec/v2.0.0.
 
 ### Added
 
+- `pcb lint` command runs Zener evaluation, schematic conversion, electrical checks, and ERC without writing build artifacts; supports the same `--deny`, `--suppress`, and `--warn` flags as `pcb build`, plus JSON/SARIF output for CI.
+- `pcb-lint` crate with schematic topology, BOM, layout, and module contract rules; workspace `pcb-lint.toml` profiles and `--stage layout` for KiCad-backed checks.
+- Shared `analyze_design()` pipeline in `pcb-zen-core` used by `pcb build`, `pcb lint`, and the LSP for consistent diagnostics.
+- Expanded schematic ERC: `electrical.power_short`, `electrical.plain_net_power_pin`, `electrical.voltage_mismatch`; `builtin.add_lint_rule()` alias for module checks.
 - Added a 48 V Vishay SMBJ DO-214AA unidirectional TVS house part.
 - Added `install.sh --local` to build and install local `pcb` and `pcbc` binaries side-by-side for development.
 
@@ -41,6 +45,7 @@ and this project adheres to Semantic Versioning (https://semver.org/spec/v2.0.0.
 
 ### Fixed
 
+- Renamed hidden global `--profile` (Chrome trace output) to `--trace-profile` so `pcb lint --profile strict` no longer panics on a CLI type clash.
 - Removed stale KiCad board items that reference layers deleted by layout stackup sync.
 - `pcb add -u` now works when the workspace root is also a package directory.
 - Use hydrated MVS v2 dependency resolution consistently across CLI, LSP, docs, and WASM evaluation.

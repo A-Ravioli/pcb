@@ -4863,6 +4863,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "pcb-lint"
+version = "0.3.85"
+dependencies = [
+ "anyhow",
+ "globset",
+ "pcb-sch",
+ "pcb-zen-core",
+ "serde",
+ "serde_json",
+ "starlark",
+ "tempfile",
+ "thiserror 2.0.18",
+ "toml",
+]
+
+[[package]]
 name = "pcb-sch"
 version = "0.3.87"
 dependencies = [
@@ -4986,6 +5002,7 @@ dependencies = [
  "path-slash",
  "pcb-canonical",
  "pcb-eda",
+ "pcb-lint",
  "pcb-sch",
  "pcb-sim",
  "pcb-starlark-lsp",
@@ -5110,6 +5127,7 @@ dependencies = [
  "pcb-ir",
  "pcb-kicad",
  "pcb-layout",
+ "pcb-lint",
  "pcb-sch",
  "pcb-sexpr",
  "pcb-sim",

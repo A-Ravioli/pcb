@@ -1,0 +1,15 @@
+(kicad_symbol_lib
+  (version 20211014)
+  (generator "pcb-lint-demo")
+  (symbol "PowerPin"
+    (property "Reference" "U")
+    (symbol "PowerPin_0_1"
+      (pin power_in line
+        (at 0 0 0)
+        (length 2.54)
+        (name "VCC")
+        (number "1")
+      )
+    )
+  )
+)

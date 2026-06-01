@@ -797,6 +797,28 @@ impl LspContext for LspEvalContext {
                     EvalContext::from_session_and_config(self.inner.session().clone(), config);
                 let mut result = ctx.parse_and_analyze_file(path.clone(), content);
 
+                if let Some(ref parsed) = result.output {
+                    let analyzed = pcb_zen_core::analyze_design(
+                        &parsed.eval_output,
+                        &pcb_zen_core::AnalyzeOptions::full(),
+                    );
+                    result
+                        .diagnostics
+                        .diagnostics
+                        .extend(analyzed.diagnostics.diagnostics);
+
+                    let profile = pcb_lint::LintProfile::load_workspace(&workspace_root);
+                    let lint_diags = pcb_lint::run_lint_rules(
+                        path,
+                        &workspace_root,
+                        &parsed.eval_output,
+                        analyzed.schematic.as_ref(),
+                        &profile,
+                    );
+                    result.diagnostics.diagnostics.extend(lint_diags.diagnostics);
+                    pcb_lint::apply_profile_severity(&mut result.diagnostics, &profile);
+                }
+
                 // Apply LSP-specific diagnostic passes
                 let passes = self.create_lsp_diagnostic_passes(&workspace_root);
                 result.diagnostics.apply_passes(&passes);

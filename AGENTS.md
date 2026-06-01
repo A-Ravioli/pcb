@@ -3,6 +3,7 @@
 ## PCB CLI Subcommands
 
 - `cargo run -p pcbc -- build [PATHS...]` — build and validate Zener designs.
+- `cargo run -p pcbc -- lint [PATHS...]` — lint Zener designs (eval, schematic checks, ERC) without build artifacts.
 - `cargo run -p pcbc -- test [PATHS...]` — run tests declared in `.zen` files.
 - `cargo run -p pcbc -- fmt [PATHS...]` — format `.zen` files.
 - `cargo run -p pcbc -- layout --no-open [PATHS...]` — generate/update KiCad layout files without opening KiCad.

@@ -5,7 +5,8 @@ use pcb_sch::Schematic;
 use pcb_ui::prelude::*;
 use pcb_zen_core::resolution::ResolutionResult;
 use pcb_zen_core::{
-    DefaultFileProvider, Diagnostics, EvalContext, EvalContextConfig, FileProvider,
+    analyze_design, AnalyzeOptions, DefaultFileProvider, Diagnostics, EvalContext,
+    EvalContextConfig, FileProvider,
 };
 use serde_json::Value as JsonValue;
 use starlark::collections::SmallMap;
@@ -78,31 +79,13 @@ impl BuildEvalState {
         let eval_result = self.eval(zen_path, inputs);
         let mut diagnostics = eval_result.diagnostics;
 
-        let output = if let Some(eval_output) = eval_result.output {
-            let _span = info_span!("electrical_checks").entered();
-            for (check, defining_module) in eval_output.collect_electrical_checks() {
-                diagnostics
-                    .diagnostics
-                    .push(execute_electrical_check(&check, &defining_module));
-            }
-            Some(eval_output)
-        } else {
-            None
-        };
-
-        let schematic = output.and_then(|eval_output| {
-            let _span = info_span!("to_schematic").entered();
-            let schematic_result = eval_output.to_schematic_with_diagnostics();
+        let schematic = eval_result.output.and_then(|eval_output| {
+            let _span = info_span!("analyze_design").entered();
+            let analyzed = analyze_design(&eval_output, &AnalyzeOptions::full());
             diagnostics
                 .diagnostics
-                .extend(schematic_result.diagnostics.diagnostics);
-            if let Some(ref schematic) = schematic_result.output {
-                let erc_diagnostics = pcb_zen_core::run_schematic_erc(&eval_output, schematic);
-                for diag in erc_diagnostics.diagnostics {
-                    diagnostics.push_unique(diag);
-                }
-            }
-            schematic_result.output
+                .extend(analyzed.diagnostics.diagnostics);
+            analyzed.schematic
         });
 
         if diagnostics.diagnostics.is_empty() && schematic.is_none() {
@@ -146,25 +129,6 @@ impl BuildEvalState {
             diagnostics,
         }
     }
-}
-
-fn execute_electrical_check(
-    check: &pcb_zen_core::lang::electrical_check::FrozenElectricalCheck,
-    defining_module: &pcb_zen_core::lang::module::FrozenModuleValue,
-) -> pcb_zen_core::Diagnostic {
-    use starlark::environment::Module;
-    use starlark::eval::Evaluator;
-
-    Module::with_temp_heap(|module| {
-        let mut eval = Evaluator::new(&module);
-        let module_value = module.heap().alloc_simple(defining_module.clone());
-
-        pcb_zen_core::lang::electrical_check::execute_electrical_check(
-            &mut eval,
-            check,
-            module_value,
-        )
-    })
 }
 
 pub fn create_diagnostics_passes(

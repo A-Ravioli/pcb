@@ -1,0 +1,22 @@
+[package]
+name = "pcb-lint"
+version = { workspace = true }
+edition = { workspace = true }
+repository = { workspace = true }
+homepage = { workspace = true }
+authors = { workspace = true }
+description = "Semantic lint rules for Zener PCB designs"
+
+[dependencies]
+anyhow = { workspace = true }
+globset = { workspace = true }
+pcb-sch = { workspace = true }
+pcb-zen-core = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+starlark = { workspace = true }
+thiserror = { workspace = true }
+toml = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

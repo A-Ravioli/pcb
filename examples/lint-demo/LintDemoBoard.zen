@@ -1,0 +1,86 @@
+"""
+Lint demo board — intentional schematic mistakes for `pcb lint`.
+
+Run from this directory:
+  cargo run -p pcbc -- lint LintDemoBoard.zen
+  ./demo.sh
+"""
+
+# ```pcb
+# [workspace]
+# pcb-version = "0.3"
+# ```
+
+Resistor = Module("@stdlib/generics/Resistor.zen")
+
+PowerPinSym = Symbol(library = "power_pin.kicad_sym")
+
+VCC = Power("VCC_3V3")
+GND = Ground()
+
+# --- Electrical ERC ---
+
+# power_in on a plain Net (not Power/Ground)
+VDD_PLAIN = io(Net())
+
+Component(
+    name = "U_plain",
+    footprint = "TEST:0402",
+    symbol = PowerPinSym,
+    pins = {"VCC": VDD_PLAIN},
+)
+
+# power_in tied to a Ground net → power/ground short
+Component(
+    name = "U_short",
+    footprint = "TEST:0402",
+    symbol = PowerPinSym,
+    pins = {"VCC": GND},
+)
+
+# --- BOM (schematic conversion) ---
+
+# In BOM but no Part(mpn, manufacturer)
+Resistor(
+    name = "R_bom",
+    value = "10k",
+    package = "0402",
+    P1 = VCC,
+    P2 = Net("R_TAIL"),
+)
+
+# --- Topology (circuit graph) ---
+
+# I2C bus names without pullup path to a Power net
+I2C_SDA = Net("SENSOR_I2C_SDA")
+I2C_SCL = Net("SENSOR_I2C_SCL")
+
+Resistor(name = "R_sda_a", value = "0", package = "0402", P1 = I2C_SDA, P2 = Net("DEV_A_SDA"))
+Resistor(name = "R_sda_b", value = "0", package = "0402", P1 = I2C_SDA, P2 = Net("DEV_B_SDA"))
+Resistor(name = "R_scl_a", value = "0", package = "0402", P1 = I2C_SCL, P2 = Net("DEV_A_SCL"))
+Resistor(name = "R_scl_b", value = "0", package = "0402", P1 = I2C_SCL, P2 = Net("DEV_B_SCL"))
+
+# USB data net with no series resistor (component paths avoid "R")
+USB_DP = Net("USB_DP")
+
+Resistor(name = "jumper_dp", value = "0", package = "0402", P1 = USB_DP, P2 = Net("MCU_USB_DP"))
+Resistor(name = "jumper_cn", value = "0", package = "0402", P1 = USB_DP, P2 = Net("CONN_USB_DP"))
+
+# Regulator input without capacitor path to GND
+VIN = Net("VIN")
+
+Resistor(name = "R_vin_series", value = "10", package = "0402", P1 = VIN, P2 = VCC)
+
+# --- Module contract (add_lint_rule) ---
+
+def check_demo_contract(module):
+    error("Intentional demo check — remove this add_lint_rule for a clean bill of health")
+
+
+builtin.add_lint_rule(
+    name = "demo_contract",
+    check_fn = check_demo_contract,
+    severity = "warning",
+)
+
+Board(name = "lint_demo", layers = 2, layout_path = "layout/lint_demo")

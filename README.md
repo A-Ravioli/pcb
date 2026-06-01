@@ -58,6 +58,7 @@ cargo build -p pcb -p pcbc
 
 ### Requirements
 
+- **Rust 1.92+** ([rustup](https://rustup.rs/) recommended; the repo pins `1.92` in `rust-toolchain.toml`)
 - [KiCad 10.x](https://kicad.org/) (for generating and editing layouts)
 
 ## Quick Start
@@ -195,6 +196,9 @@ All commands accept `.zen` files or directories as arguments. When omitted, they
 
 ```bash
 pcb build [PATHS...]              # Build and validate designs
+pcb lint [PATHS...]               # Lint designs (eval + schematic checks) without artifacts
+
+See [`examples/lint-demo/`](examples/lint-demo/) for an intentional-errors showcase.
 pcb layout [PATHS...]             # Generate layout and open in KiCad
 pcb open [PATHS...]               # Open existing layouts in KiCad
 pcb fmt [PATHS...]                # Format .zen files

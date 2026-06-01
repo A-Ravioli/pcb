@@ -1,6 +1,6 @@
 //! Build profiling infrastructure.
 //!
-//! When `--profile <path>` is passed, this module sets up a Chrome-compatible
+//! When `--trace-profile <path>` is passed, this module sets up a Chrome-compatible
 //! trace output that can be visualized in `chrome://tracing` or https://ui.perfetto.dev/
 
 use std::path::PathBuf;

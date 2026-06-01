@@ -900,12 +900,8 @@ fn warn_pin_net_compatibility<'v>(
             .iter()
             .any(|pin_type| matches!(pin_type.as_str(), "power_in" | "power_out"))
     {
-        (
-            "pin.power_net",
-            format!(
-                "Pin '{signal_name}' on component '{component_name}' is a power pin but is connected to plain Net '{net_name}'; consider using Power() or Ground()"
-            ),
-        )
+        // Reported at schematic ERC as `electrical.plain_net_power_pin` via analyze_design().
+        return;
     } else {
         return;
     };

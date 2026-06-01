@@ -214,37 +214,22 @@ fn builtin_methods(methods: &mut MethodsBuilder) {
         #[starlark(require = named, default = "error".to_string())] severity: String,
         eval: &mut Evaluator<'v, '_, '_>,
     ) -> starlark::Result<NoneType> {
-        use crate::lang::electrical_check::ElectricalCheckGen;
+        register_electrical_check(name, check_fn, inputs, severity, eval)
+    }
 
-        if !["error", "warning", "advice"].contains(&severity.as_str()) {
-            return Err(Error::new_other(anyhow::anyhow!(
-                "Invalid severity '{}'. Must be 'error', 'warning', or 'advice'",
-                severity
-            )));
-        }
-
-        let call_site = eval.call_stack_top_location();
-        let source_path = call_site
-            .as_ref()
-            .map(|cs| cs.filename().to_string())
-            .unwrap_or_default();
-        let call_span = call_site.map(|cs| cs.resolve_span());
-
-        let check = ElectricalCheckGen::<Value> {
-            name,
-            inputs,
-            check_func: check_fn,
-            severity,
-            source_path,
-            call_span,
-        };
-
-        if let Some(ctx) = eval.context_value() {
-            let check_value = eval.heap().alloc_complex(check);
-            ctx.add_child(None, check_value, None); // No duplicate check for electrical checks
-        }
-
-        Ok(NoneType)
+    /// Alias for [`add_electrical_check`](Self::add_electrical_check) used by module lint contracts.
+    fn add_lint_rule<'v>(
+        #[allow(unused_variables)] this: &Builtin,
+        #[starlark(require = named)] name: String,
+        #[starlark(require = named)] check_fn: Value<'v>,
+        #[starlark(require = named, default = SmallMap::default())] inputs: SmallMap<
+            String,
+            Value<'v>,
+        >,
+        #[starlark(require = named, default = "error".to_string())] severity: String,
+        eval: &mut Evaluator<'v, '_, '_>,
+    ) -> starlark::Result<NoneType> {
+        register_electrical_check(name, check_fn, inputs, severity, eval)
     }
 
     fn add_property<'v>(
@@ -390,4 +375,43 @@ fn builtin_methods(methods: &mut MethodsBuilder) {
 
         Ok(NoneType)
     }
+}
+
+fn register_electrical_check<'v>(
+    name: String,
+    check_fn: Value<'v>,
+    inputs: SmallMap<String, Value<'v>>,
+    severity: String,
+    eval: &mut Evaluator<'v, '_, '_>,
+) -> starlark::Result<NoneType> {
+    use crate::lang::electrical_check::ElectricalCheckGen;
+
+    if !["error", "warning", "advice"].contains(&severity.as_str()) {
+        return Err(Error::new_other(anyhow::anyhow!(
+            "Invalid severity '{severity}'. Must be 'error', 'warning', or 'advice'"
+        )));
+    }
+
+    let call_site = eval.call_stack_top_location();
+    let source_path = call_site
+        .as_ref()
+        .map(|cs| cs.filename().to_string())
+        .unwrap_or_default();
+    let call_span = call_site.map(|cs| cs.resolve_span());
+
+    let check = ElectricalCheckGen::<Value> {
+        name,
+        inputs,
+        check_func: check_fn,
+        severity,
+        source_path,
+        call_span,
+    };
+
+    if let Some(ctx) = eval.context_value() {
+        let check_value = eval.heap().alloc_complex(check);
+        ctx.add_child(None, check_value, None);
+    }
+
+    Ok(NoneType)
 }

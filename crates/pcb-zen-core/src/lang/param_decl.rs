@@ -823,7 +823,7 @@ fn instantiate_net_template<'v>(
         .downcast_ref::<NetValue<'v>>()
         .expect("net template clone should produce NetValue");
     net_type.instantiate(
-        Some(net),
+        Some(super::net::NetInstantiateBase::from_net(net)),
         net_template_name(template)
             .is_none()
             .then(|| name.to_owned()),

@@ -135,3 +135,8 @@ if implementation_type == ImplementationType("WITH_PASSIVES"):
     # 100nF ceramic capacitor recommended for power supply bypassing
     # Place as close as possible to VS and GND pins
     Capacitor(name="C1", value="100nF 10%", package="0402", P1=POWER, P2=GND)
+
+# pcb:sch C1.C x=42.1800 y=-1144.0000 rot=0
+# pcb:sch GND.0 x=-26.4000 y=-940.8000 rot=0
+# pcb:sch INA240A2QPWRQ1 x=-242.3000 y=-1156.7000 rot=0
+# pcb:sch POWER.0 x=-72.1200 y=-1220.2000 rot=0

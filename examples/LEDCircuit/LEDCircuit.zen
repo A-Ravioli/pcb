@@ -16,3 +16,8 @@ led_anode = Net("LED_ANODE")
 
 Resistor(name="R1", value=r_value, package="0603", P1=VCC, P2=led_anode)
 Led(name="D1", color=led_color, package="0603", A=led_anode, K=GND)
+
+# pcb:sch D1.LED x=62.5000 y=-945.8800 rot=0
+# pcb:sch GND.0 x=-51.8000 y=-915.4000 rot=0
+# pcb:sch R1.R x=179.3400 y=-1055.1000 rot=0
+# pcb:sch VCC.0 x=-21.3200 y=-1080.5000 rot=0

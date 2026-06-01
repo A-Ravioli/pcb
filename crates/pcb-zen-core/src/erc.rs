@@ -47,6 +47,25 @@ trait SchematicErcPass {
 }
 
 struct PinNoConnectPass;
+struct PlainNetPowerPinPass;
+struct PowerShortPass;
+struct VoltageMismatchPass;
+
+fn pin_is_power(pin_types: &[String]) -> bool {
+    pin_types
+        .iter()
+        .any(|pin_type| matches!(pin_type.as_str(), "power_in" | "power_out"))
+}
+
+fn pin_is_ground(pin_types: &[String]) -> bool {
+    pin_types.iter().any(|pin_type| pin_type == "ground")
+}
+
+fn net_voltage_property(net: &pcb_sch::Net) -> Option<String> {
+    net.properties
+        .get("voltage")
+        .and_then(|value| value.physical().map(|pv| pv.to_string()).or_else(|| value.string().map(str::to_string)))
+}
 
 fn component_path(module_path: &ModulePath, component_name: &str) -> String {
     if module_path.is_root() {
@@ -184,10 +203,157 @@ impl SchematicErcPass for PinNoConnectPass {
     }
 }
 
+impl SchematicErcPass for PlainNetPowerPinPass {
+    fn run(&self, ctx: &SchematicErcContext<'_>, diagnostics: &mut Diagnostics) {
+        for net in &ctx.nets {
+            if net.net.kind.as_str() != "Net" {
+                continue;
+            }
+
+            for attachment in &net.pin_attachments {
+                if !pin_is_power(&attachment.pin_types) {
+                    continue;
+                }
+
+                let net_name = net
+                    .metadata
+                    .as_ref()
+                    .map(|metadata| metadata.display_name.as_str())
+                    .unwrap_or(net.net.name.as_str());
+                let body = format!(
+                    "Pin '{}' on component '{}' is a power pin but is connected to plain Net '{}'; consider using Power() or Ground()",
+                    attachment.signal_name, attachment.component_name, net_name
+                );
+                let path = net
+                    .metadata
+                    .as_ref()
+                    .map(|metadata| metadata.path.clone())
+                    .unwrap_or_default();
+                let span = net.metadata.as_ref().and_then(|metadata| metadata.span);
+
+                diagnostics.diagnostics.push(
+                    Diagnostic::categorized(
+                        &path,
+                        &body,
+                        "electrical.plain_net_power_pin",
+                        EvalSeverity::Warning,
+                    )
+                    .with_span(span),
+                );
+            }
+        }
+    }
+}
+
+impl SchematicErcPass for PowerShortPass {
+    fn run(&self, ctx: &SchematicErcContext<'_>, diagnostics: &mut Diagnostics) {
+        for net in &ctx.nets {
+            let net_kind = net.net.kind.as_str();
+            let has_power_pin = net
+                .pin_attachments
+                .iter()
+                .any(|attachment| pin_is_power(&attachment.pin_types));
+            let has_ground_pin = net
+                .pin_attachments
+                .iter()
+                .any(|attachment| pin_is_ground(&attachment.pin_types));
+
+            let is_short = match net_kind {
+                "Ground" => has_power_pin,
+                "Power" => has_ground_pin,
+                _ => has_power_pin && has_ground_pin,
+            };
+
+            if !is_short {
+                continue;
+            }
+
+            let net_name = net
+                .metadata
+                .as_ref()
+                .map(|metadata| metadata.display_name.as_str())
+                .unwrap_or(net.net.name.as_str());
+            let body = format!(
+                "Net '{net_name}' connects power and ground domains ({net_kind} net with conflicting pin types)"
+            );
+            let path = net
+                .metadata
+                .as_ref()
+                .map(|metadata| metadata.path.clone())
+                .unwrap_or_default();
+            let span = net.metadata.as_ref().and_then(|metadata| metadata.span);
+
+            diagnostics.diagnostics.push(
+                Diagnostic::categorized(
+                    &path,
+                    &body,
+                    "electrical.power_short",
+                    EvalSeverity::Error,
+                )
+                .with_span(span),
+            );
+        }
+    }
+}
+
+impl SchematicErcPass for VoltageMismatchPass {
+    fn run(&self, ctx: &SchematicErcContext<'_>, diagnostics: &mut Diagnostics) {
+        for net in &ctx.nets {
+            if net.net.kind.as_str() != "Power" {
+                continue;
+            }
+
+            if net_voltage_property(net.net).is_some() {
+                continue;
+            }
+
+            let has_power_pin = net
+                .pin_attachments
+                .iter()
+                .any(|attachment| pin_is_power(&attachment.pin_types));
+            if !has_power_pin {
+                continue;
+            }
+
+            for attachment in &net.pin_attachments {
+                if !pin_is_power(&attachment.pin_types) {
+                    continue;
+                }
+
+                let body = format!(
+                    "Power net '{}' has no voltage property but feeds power pin '{}' on '{}'; add a voltage to Power() or verify datasheet limits",
+                    net.net.name, attachment.signal_name, attachment.component_name
+                );
+                let path = net
+                    .metadata
+                    .as_ref()
+                    .map(|metadata| metadata.path.clone())
+                    .unwrap_or_default();
+                let span = net.metadata.as_ref().and_then(|metadata| metadata.span);
+
+                diagnostics.diagnostics.push(
+                    Diagnostic::categorized(
+                        &path,
+                        &body,
+                        "electrical.voltage_mismatch",
+                        EvalSeverity::Advice,
+                    )
+                    .with_span(span),
+                );
+            }
+        }
+    }
+}
+
 pub fn run_schematic_erc(eval_output: &EvalOutput, schematic: &Schematic) -> Diagnostics {
     let ctx = SchematicErcContext::build(eval_output, schematic);
     let mut diagnostics = Diagnostics::default();
-    let passes: [&dyn SchematicErcPass; 1] = [&PinNoConnectPass];
+    let passes: [&dyn SchematicErcPass; 4] = [
+        &PinNoConnectPass,
+        &PlainNetPowerPinPass,
+        &PowerShortPass,
+        &VoltageMismatchPass,
+    ];
 
     for pass in passes {
         pass.run(&ctx, &mut diagnostics);

@@ -1,0 +1,44 @@
+# Linting
+
+`pcb lint` runs Zener evaluation, schematic conversion, electrical checks, and ERC **without** writing build or layout artifacts. It is the recommended CI gate for schematic-level design rules.
+
+## Usage
+
+```bash
+pcb lint boards/MainBoard.zen
+pcb lint . --deny warnings --locked --offline
+pcb lint . --format json --output -
+pcb lint . --format sarif --output pcb-lint.sarif
+pcb lint . --stage layout
+pcb lint . --include-testbench
+```
+
+`pcb lint` accepts the same `--deny`, `--suppress`, and `--warn` flags as `pcb build`.
+
+## Demo
+
+A self-contained showcase lives in [`examples/lint-demo/`](https://github.com/diodeinc/pcb/tree/main/examples/lint-demo): intentional ERC, BOM, topology, and module-contract issues plus a `./demo.sh` script.
+
+## vs `pcb build`
+
+| Command | Eval + ERC | Writes artifacts | Layout rules |
+|---------|------------|------------------|--------------|
+| `pcb lint` | Yes | No | Optional (`--stage layout`) |
+| `pcb build` | Yes | Schematic output | No |
+
+The language server runs the same analyze pipeline as `pcb lint`, so editor diagnostics match CI lint for schematic checks.
+
+## Profiles
+
+Optional workspace file `pcb-lint.toml`:
+
+```toml
+[profile]
+extends = "strict"
+
+[severity]
+"electrical.*" = "error"
+"style.*" = "advice"
+```
+
+Built-in profiles: `default`, `strict` (via `--profile strict`).

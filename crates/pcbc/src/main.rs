@@ -25,6 +25,7 @@ mod info;
 mod ipc2581;
 mod kq;
 mod layout;
+mod lint;
 mod lsp;
 mod migrate;
 mod mod_cmd;
@@ -55,10 +56,10 @@ struct Cli {
     #[arg(short = 'd', long = "debug", global = true, hide = true)]
     debug: bool,
 
-    /// Write a performance profile to the specified path (Chrome tracing JSON format).
+    /// Write a performance trace to the specified path (Chrome tracing JSON format).
     /// View with chrome://tracing or https://ui.perfetto.dev/
-    #[arg(long = "profile", global = true, value_name = "PATH", hide = true)]
-    profile: Option<std::path::PathBuf>,
+    #[arg(long = "trace-profile", global = true, value_name = "PATH", hide = true)]
+    trace_profile: Option<std::path::PathBuf>,
 
     #[command(subcommand)]
     command: Commands,
@@ -72,6 +73,9 @@ enum Commands {
     /// Build PCB projects
     #[command(alias = "b")]
     Build(build::BuildArgs),
+
+    /// Lint Zener designs (eval, schematic checks, ERC) without build artifacts
+    Lint(lint::LintArgs),
 
     /// Run tests in .zen files
     #[command(alias = "t")]
@@ -199,7 +203,7 @@ fn run() -> anyhow::Result<()> {
     env_logger::Builder::from_env(env).init();
 
     // Initialize profiling if --profile is passed (guard must be held until end of run)
-    let _profile_guard = profiling::init(cli.profile);
+    let _profile_guard = profiling::init(cli.trace_profile);
 
     match cli.command {
         Commands::Auth(args) => {
@@ -207,6 +211,7 @@ fn run() -> anyhow::Result<()> {
             pcb_diode_api::execute_auth(args, &ctx)
         }
         Commands::Build(args) => build::execute(args),
+        Commands::Lint(args) => lint::execute(args),
         Commands::Test(args) => test::execute(args),
         Commands::Migrate(args) => migrate::execute(args),
         Commands::Mod(args) => mod_cmd::execute(args),

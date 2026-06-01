@@ -545,10 +545,31 @@ pub(crate) struct NetInstantiateOptions {
     pub(crate) assignment_inferable: bool,
 }
 
+/// Owned snapshot of a base net for template instantiation (avoids borrow across invoke parser).
+pub(crate) struct NetInstantiateBase<'v> {
+    pub template_name: Option<String>,
+    pub name: String,
+    pub original_name: Option<String>,
+    pub properties: SmallMap<String, Value<'v>>,
+    pub net_id: NetId,
+}
+
+impl<'v> NetInstantiateBase<'v> {
+    pub fn from_net(n: &NetValue<'v>) -> Self {
+        Self {
+            template_name: n.template_name_opt().map(str::to_owned),
+            name: n.name().to_owned(),
+            original_name: n.original_name_opt().map(str::to_owned),
+            properties: n.properties.clone(),
+            net_id: n.net_id,
+        }
+    }
+}
+
 impl<'v, V: ValueLike<'v>> NetTypeGen<V> {
     pub(crate) fn instantiate(
         &self,
-        base_net: Option<&NetValue<'v>>,
+        base_net: Option<NetInstantiateBase<'v>>,
         explicit_name: Option<String>,
         field_values: SmallMap<String, Value<'v>>,
         options: NetInstantiateOptions,
@@ -562,10 +583,10 @@ impl<'v, V: ValueLike<'v>> NetTypeGen<V> {
 
         let requested_name = explicit_name
             .clone()
-            .or_else(|| base_net.and_then(|n| n.original_name_opt().map(str::to_owned)));
+            .or_else(|| base_net.as_ref().and_then(|n| n.original_name.clone()));
         let runtime_name = requested_name
             .clone()
-            .or_else(|| base_net.map(|n| n.name().to_owned()));
+            .or_else(|| base_net.as_ref().map(|n| n.name.clone()));
         let template_name_for_new_net = (!options.assignment_inferable)
             .then(|| explicit_name.as_ref().cloned())
             .flatten();
@@ -574,11 +595,12 @@ impl<'v, V: ValueLike<'v>> NetTypeGen<V> {
             validate_identifier_name(n, "Net name")?;
         }
 
+        let derived_from_base_net = base_net.is_some();
         let (template_name, original_name, mut properties, net_id) = if let Some(n) = base_net {
             (
-                n.template_name_opt().map(str::to_owned),
+                n.template_name,
                 requested_name,
-                n.properties.clone(),
+                n.properties,
                 n.net_id,
             )
         } else {
@@ -651,7 +673,7 @@ impl<'v, V: ValueLike<'v>> NetTypeGen<V> {
             net_name.clone()
         };
 
-        if base_net.is_none() && !net_name.is_empty() {
+        if !derived_from_base_net && !net_name.is_empty() {
             let legacy_suffix = match self.type_name.as_str() {
                 "Power" => Some("VCC"),
                 "Ground" => Some("GND"),
@@ -675,7 +697,7 @@ impl<'v, V: ValueLike<'v>> NetTypeGen<V> {
             template_name,
             original_name,
             assignment_inferable: options.assignment_inferable,
-            derived_from_base_net: base_net.is_some(),
+            derived_from_base_net,
             was_bound: OnceLock::new(),
             inferred_name: OnceLock::new(),
             inferred_original_name: OnceLock::new(),
@@ -924,94 +946,101 @@ where
         args: &Arguments<'v, '_>,
         eval: &mut Evaluator<'v, '_, '_>,
     ) -> starlark::Result<Value<'v>> {
-        self.parameters_spec()
-            .parser(args, eval, |param_parser, eval| {
-                let type_name = self.instance_ty_name();
+        let type_name = self.instance_ty_name();
+        let field_names: Vec<String> = self.fields.keys().cloned().collect();
 
-                // Parse arguments: positional value, NET= keyword, name= keyword, and field values
-                let positional_value: Option<Value> = param_parser.next_opt()?;
-                let net_keyword: Option<Value> = param_parser.next_opt()?;
-                let name_keyword: Option<Value> = param_parser.next_opt()?;
+        let (
+            base_net,
+            explicit_name,
+            field_values,
+            should_register,
+            assignment_inferable,
+        ) = self.parameters_spec().parser(args, eval, |param_parser, eval| {
+            let positional_value: Option<Value> = param_parser.next_opt()?;
+            let net_keyword: Option<Value> = param_parser.next_opt()?;
+            let name_keyword: Option<Value> = param_parser.next_opt()?;
+            let should_register: bool = param_parser.next_opt()?.unwrap_or(true);
 
-                // Parse hidden __register parameter (for internal use only)
-                let should_register: bool = param_parser.next_opt()?.unwrap_or(true);
-
-                // Parse field values (all optional)
-                let mut field_values = SmallMap::new();
-                for field_name in self.fields.keys() {
-                    if let Some(field_val) = param_parser.next_opt::<Value>()? {
-                        field_values.insert(field_name.clone(), field_val);
-                    }
+            let mut field_values = SmallMap::new();
+            for field_name in &field_names {
+                if let Some(field_val) = param_parser.next_opt::<Value>()? {
+                    field_values.insert(field_name.clone(), field_val);
                 }
+            }
 
-                // Extract name keyword as string if provided
-                let name_from_kw: Option<String> = name_keyword
-                    .map(|v| {
-                        v.unpack_str()
-                            .ok_or_else(|| {
-                                anyhow::anyhow!(
-                                    "{}() 'name' must be string, got {}",
-                                    type_name,
-                                    v.get_type()
-                                )
-                            })
-                            .map(|s| s.to_owned())
-                    })
-                    .transpose()?;
+            let name_from_kw: Option<String> = name_keyword
+                .map(|v| {
+                    v.unpack_str()
+                        .ok_or_else(|| {
+                            anyhow::anyhow!(
+                                "{}() 'name' must be string, got {}",
+                                type_name,
+                                v.get_type()
+                            )
+                        })
+                        .map(|s| s.to_owned())
+                })
+                .transpose()?;
 
-                // Determine base_net and/or positional name
-                let mut base_net: Option<&NetValue> = None;
-                let mut name_from_pos: Option<String> = None;
+            let mut base_net: Option<NetInstantiateBase<'v>> = None;
+            let mut name_from_pos: Option<String> = None;
 
-                if let Some(v) = positional_value {
-                    if let Some(s) = v.unpack_str() {
-                        name_from_pos = Some(s.to_owned());
-                    } else if let Some(nv) = NetValue::from_value(v) {
-                        base_net = Some(nv);
-                    } else {
-                        return Err(anyhow::anyhow!(
-                            "{}() expects string or Net value as positional, got {}",
-                            type_name,
-                            v.get_type()
-                        )
-                        .into());
-                    }
+            if let Some(v) = positional_value {
+                if let Some(s) = v.unpack_str() {
+                    name_from_pos = Some(s.to_owned());
+                } else if let Some(nv) = NetValue::from_value(v) {
+                    base_net = Some(NetInstantiateBase::from_net(nv));
+                } else {
+                    return Err(anyhow::anyhow!(
+                        "{}() expects string or Net value as positional, got {}",
+                        type_name,
+                        v.get_type()
+                    )
+                    .into());
                 }
+            }
 
-                if let Some(v) = net_keyword {
-                    let nv = NetValue::from_value(v).ok_or_else(|| {
-                        anyhow::anyhow!(
-                            "{}() NET= expects Net value, got {}",
-                            type_name,
-                            v.get_type()
-                        )
-                    })?;
-                    if base_net.is_some() {
-                        return Err(anyhow::anyhow!(
-                            "{}() cannot provide both a positional Net and NET=",
-                            type_name
-                        )
-                        .into());
-                    }
-                    base_net = Some(nv);
-                    emit_net_keyword_deprecation(eval, &type_name);
+            if let Some(v) = net_keyword {
+                let nv = NetValue::from_value(v).ok_or_else(|| {
+                    anyhow::anyhow!(
+                        "{}() NET= expects Net value, got {}",
+                        type_name,
+                        v.get_type()
+                    )
+                })?;
+                if base_net.is_some() {
+                    return Err(anyhow::anyhow!(
+                        "{}() cannot provide both a positional Net and NET=",
+                        type_name
+                    )
+                    .into());
                 }
+                base_net = Some(NetInstantiateBase::from_net(nv));
+                emit_net_keyword_deprecation(eval, &type_name);
+            }
 
-                // Choose requested name: name= overrides positional string, which overrides base net's original name
-                let explicit_name = name_from_kw.or(name_from_pos);
-                let assignment_inferable = explicit_name.is_none() && base_net.is_none();
+            let explicit_name = name_from_kw.or(name_from_pos);
+            let assignment_inferable = explicit_name.is_none() && base_net.is_none();
 
-                self.instantiate(
-                    base_net,
-                    explicit_name,
-                    field_values,
-                    NetInstantiateOptions {
-                        should_register,
-                        assignment_inferable,
-                    },
-                    eval,
-                )
-            })
+            Ok((
+                base_net,
+                explicit_name,
+                field_values,
+                should_register,
+                assignment_inferable,
+            ))
+        })?;
+
+        self.instantiate(
+            base_net,
+            explicit_name,
+            field_values,
+            NetInstantiateOptions {
+                should_register,
+                assignment_inferable,
+            },
+            eval,
+        )
     }
 
     fn eval_type(&self) -> Option<Ty> {
